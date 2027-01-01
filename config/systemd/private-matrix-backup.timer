@@ -1,0 +1,9 @@
+[Unit]
+Description=Schedule Private Matrix backup
+
+[Timer]
+OnCalendar=*-*-* 03:07:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

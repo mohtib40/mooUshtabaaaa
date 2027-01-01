@@ -1,34 +1,44 @@
 #!/usr/bin/env bash
 source "$(dirname "$0")/../scripts/common.sh"
-load
 verify_images
-scripts/health-check.sh >/dev/null
-net=$(docker inspect "$(dc ps -q synapse)" -f '{{range $k,$v := .NetworkSettings.Networks}}{{$k}}{{end}}')
-[[ $(docker network inspect "$net" -f '{{.Internal}}') == true ]]
-for svc in db element synapse; do
-  [[ $(docker inspect "$(dc ps -q "$svc")" -f '{{range $k,$v := .NetworkSettings.Networks}}{{$k}}{{end}}') == "$net" ]]
+root=$PWD
+lab=$(mktemp -d /tmp/matrix-outage-XXXXXXXX)
+export COMPOSE_PROJECT_NAME="matrix-outage-${lab##*-}"
+export COMPOSE_PROJECT_NAME=${COMPOSE_PROJECT_NAME,,}
+export COMPOSE_FILE=compose.yaml:outage.compose.yaml
+cp -r compose.yaml images.lock config scripts "$lab/"
+cp tests/outage.compose.yaml "$lab/"
+cd "$lab"
+trap 'dc down --timeout 30' EXIT
+cat >.env <<SETTINGS
+MATRIX=matrix.outage.test
+WEB=chat.outage.test
+ADMIN=operator
+STATE=$lab/state
+PORT=443
+SETTINGS
+load
+openssl req -x509 -newkey rsa:2048 -nodes -subj "/CN=$MATRIX" \
+  -addext "subjectAltName=DNS:$MATRIX,DNS:$WEB" -days 2 -out ca.pem -keyout key.pem 2>/dev/null
+scripts/configure.sh
+SSL_CERT_FILE=$lab/ca.pem scripts/setup-ssl.sh "$lab/ca.pem" "$lab/key.pem"
+start
+network=$(docker network inspect "${COMPOSE_PROJECT_NAME}_private" -f '{{.Internal}}')
+[[ $network == true ]]
+for svc in db element synapse nginx; do
+  [[ $(docker inspect "$(dc ps -q "$svc")" -f '{{range $k,$v := .NetworkSettings.Networks}}{{$k}}{{end}}') == "${COMPOSE_PROJECT_NAME}_private" ]]
 done
-# Isolate a second copy of the proxy without touching host routes or SSH.
-id=$(docker run -d --rm --pull never --network "$net" --network-alias offline-proxy --volumes-from "$(dc ps -q nginx):ro" nginx:1.30.9-alpine)
-trap 'docker stop "$id" >/dev/null' EXIT
-ca=${CURL_CA_BUNDLE:-/etc/ssl/certs/ca-certificates.crt}
-dc exec -T synapse python -c '
-import socket,sys,ssl,time,http.client
-ctx=ssl.create_default_context(cadata=sys.stdin.read())
-assert not any(line.split()[1]=="00000000" for line in open("/proc/net/route").readlines()[1:])
-for host,path,expected in [(sys.argv[1],"/_matrix/client/versions",b"versions"),(sys.argv[2],"/",b"<title>Element</title>")]:
-    for i in range(20):
-        try:
-            sock=socket.create_connection(("offline-proxy",443),3)
-            break
-        except OSError:
-            if i==19: raise
-            time.sleep(1)
-    conn=http.client.HTTPSConnection(host,timeout=10)
-    conn.sock=ctx.wrap_socket(sock,server_hostname=host)
-    conn.request("GET",path)
-    r=conn.getresponse()
-    assert r.status==200 and expected in r.read()
-    conn.close()
-print("Internal-only HTTPS OK")
-' "$MATRIX" "$WEB" <"$ca"
+[[ -z $(dc port nginx 443 2>/dev/null || true) ]]
+for user in alice bob; do
+  pass=$(openssl rand -hex 24)
+  printf '%s\n' "$pass" | scripts/create-user.sh "$user" --stdin
+  printf '%s\n' "$pass" >"$user.password"
+done
+python3 -c 'import json,pathlib; print(json.dumps({p:pathlib.Path(p).read_text() for p in ["alice.password","bob.password","ca.pem"]}))' |
+  dc exec -T synapse sh -ec 'umask 077; cat >/tmp/outage-input.json'
+dc cp "$root/tests/outage.py" synapse:/tmp/outage.py
+dc exec -T synapse python /tmp/outage.py before
+dc stop
+start
+dc exec -T synapse python /tmp/outage.py after
+echo 'Isolated messaging, media and restart OK'

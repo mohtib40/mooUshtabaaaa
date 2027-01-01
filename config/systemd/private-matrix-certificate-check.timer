@@ -1,0 +1,9 @@
+[Unit]
+Description=Schedule Private Matrix certificate-check
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+
+[Install]
+WantedBy=timers.target

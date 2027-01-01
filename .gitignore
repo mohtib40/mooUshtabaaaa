@@ -1,4 +1,6 @@
 .env
+.env.new
+*.password
 state/
 backups/
 *.gpg

@@ -12,7 +12,7 @@ target=$STATE
 STATE=$(mktemp -d "$target.restore.XXXXXXXX")
 gpg --decrypt "$1" | helper 'cd /state; tar --numeric-owner -xpf -'
 cmp .env "$STATE/settings"
-helper 'cd /state; test "$(cat pg/PG_VERSION)" = 16; test -s data/server.signing.key; test -s tls/key.pem; test -s homeserver.yaml'
+helper 'cd /state; test "$(cat pg/PG_VERSION)" = 16; test -s data/server.signing.key; { test -s tls/active.pem || test -s tls/key.pem; }; test -s homeserver.yaml'
 mv -T "$STATE" "$target"
 STATE=$target
 start

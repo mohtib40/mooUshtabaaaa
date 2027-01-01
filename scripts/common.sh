@@ -10,7 +10,9 @@ load(){
   [[ $STATE =~ ^/[a-zA-Z0-9_/-]+$ && $STATE != / && $PORT =~ ^[0-9]+$ ]] || die 'مسیر یا پورت نامعتبر'
 }
 lock(){
-  exec 9>.matrix.lock
+  if [[ ! /proc/$$/fd/9 -ef .matrix.lock ]]; then
+    exec 9>>.matrix.lock
+  fi
   flock -n 9 || die 'عملیات دیگری در حال اجراست'
 }
 helper(){

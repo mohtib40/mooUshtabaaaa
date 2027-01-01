@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 source "$(dirname "$0")/common.sh"
+lock
 load
 read -rp 'پس از پشتیبان‌گیری و بررسی نسخه‌ها UPDATE بنویسید: ' answer
 [[ $answer == UPDATE ]] || exit 1
