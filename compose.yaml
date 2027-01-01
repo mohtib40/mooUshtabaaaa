@@ -1,0 +1,59 @@
+name: private-matrix
+x-base: &base
+  restart: unless-stopped
+  pull_policy: never
+  logging:
+    driver: local
+    options: {max-size: 10m, max-file: "3"}
+  networks: [private]
+services:
+  db:
+    <<: *base
+    image: postgres:16.16-bookworm
+    environment:
+      POSTGRES_INITDB_ARGS: --encoding=UTF8 --locale=C
+      POSTGRES_PASSWORD_FILE: /run/db-root
+    volumes:
+      - ${STATE}/pg:/var/lib/postgresql/data
+      - ${STATE}/root-password:/run/db-root:ro
+      - ${STATE}/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U synapse -d synapse"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  synapse:
+    <<: *base
+    image: matrixdotorg/synapse:v1.167.1
+    depends_on:
+      db: {condition: service_healthy}
+    volumes:
+      - ${STATE}/data:/data
+      - ${STATE}/homeserver.yaml:/data/homeserver.yaml:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8008/health"]
+      interval: 5s
+      timeout: 4s
+      retries: 36
+  element:
+    <<: *base
+    image: vectorim/element-web:v1.12.38
+    healthcheck:
+      test: ["CMD", "wget", "-Y", "off", "-qO", "/dev/null", "http://127.0.0.1:80/"]
+      interval: 5s
+      retries: 12
+  nginx:
+    <<: *base
+    image: nginx:1.30.9-alpine
+    networks: [private, edge]
+    ports: ["${PORT}:443"]
+    volumes:
+      - ${STATE}/site.conf:/etc/nginx/conf.d/default.conf:ro
+      - ${STATE}/tls:/tls:ro
+      - ${STATE}/config.json:/etc/nginx/element.json:ro
+    depends_on:
+      synapse: {condition: service_healthy}
+      element: {condition: service_healthy}
+networks:
+  private: {internal: true}
+  edge: {}
