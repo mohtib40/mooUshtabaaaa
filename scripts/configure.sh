@@ -18,11 +18,11 @@ for h in "$MATRIX" "$WEB"; do
 done
 [[ $MATRIX != "$WEB" && $ADMIN =~ ^[a-z][a-z0-9_-]{0,31}$ && $STATE =~ ^/[a-zA-Z0-9_/-]+$ && $STATE != / ]] || die 'تنظیمات نامعتبر'
 if [[ ${fresh:-} ]]; then
-  printf 'MATRIX=%s\nWEB=%s\nADMIN=%s\nSTATE=%s\nPORT=443\n' "$MATRIX" "$WEB" "$ADMIN" "$STATE" >.env.new
+  printf 'MATRIX=%s\nWEB=%s\nADMIN=%s\nSTATE=%s\nPORT=%s\n' "$MATRIX" "$WEB" "$ADMIN" "$STATE" "$PORT" >.env.new
   mv -T .env.new .env
 fi
 chmod 600 .env
-if [[ ! -d $STATE ]]; then mkdir -m 700 -p "$STATE"; fi
+if [[ ! -d $STATE ]]; then mkdir -p "$STATE" && chmod 700 "$STATE"; fi
 [[ $(stat -c %a "$STATE") == 700 && ! -L $STATE ]] || die 'مسیر داده باید خصوصی باشد'
 if [[ ! -e $STATE/settings ]]; then
   [[ -z $(find "$STATE" -mindepth 1 -maxdepth 1 ! -name .settings.new -print -quit) ]] || die 'مسیر خالی لازم است'
@@ -70,7 +70,7 @@ if [[ ! -e $STATE/tls/active.pem && -s $STATE/tls/fullchain.pem && -s $STATE/tls
   mv -T "$STATE/tls/.candidate.pem" "$STATE/tls/active.pem"
 fi
 source "$STATE/secrets"
-cd "$STATE"
+cd "$STATE" || exit 1
 cat >.init.sql.new <<SQL
 SELECT 'CREATE ROLE synapse LOGIN PASSWORD ''$PASSWORD'''
 WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'synapse') \gexec
@@ -99,7 +99,7 @@ for path in pathlib.Path(root,'config').glob('*/*'):
     temp.replace(dest)
 PY
 chmod 644 config.json
-cd - >/dev/null
+cd - >/dev/null || exit 1
 helper 'cd /state; test -s data/server.signing.key; test -s root-password
 chown 991:991 data data/server.signing.key
 chgrp 991 homeserver.yaml

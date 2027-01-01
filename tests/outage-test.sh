@@ -8,7 +8,7 @@ export COMPOSE_PROJECT_NAME=${COMPOSE_PROJECT_NAME,,}
 export COMPOSE_FILE=compose.yaml:outage.compose.yaml
 cp -r compose.yaml images.lock config scripts "$lab/"
 cp tests/outage.compose.yaml "$lab/"
-cd "$lab"
+cd "$lab" || exit 1
 trap 'dc down --timeout 30' EXIT
 cat >.env <<SETTINGS
 MATRIX=matrix.outage.test
