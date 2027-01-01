@@ -1,0 +1,11 @@
+[Unit]
+Description=Private Matrix backup
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/private-matrix
+EnvironmentFile=-/etc/private-matrix/maintenance.env
+ExecStart=/opt/private-matrix/scripts/backup.sh
+UMask=0077

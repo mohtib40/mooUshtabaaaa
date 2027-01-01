@@ -1,0 +1,13 @@
+.env
+.env.new
+*.password
+state/
+backups/
+*.gpg
+*.pem
+*.key
+*.tar*
+*.signing.key
+__pycache__/
+.matrix.lock
+recovered.env
