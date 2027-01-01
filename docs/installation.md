@@ -4,12 +4,23 @@
 
 ۱. سرور اختصاصی این سرویس، IPv4 ثابت و دسترسی کنسول نجات فراهم کنید. در DNS دو رکورد A مانند matrix.example.ir و chat.example.ir به همان نشانی بسازید. اگر IPv6 سالم ندارید رکورد AAAA نسازید. نام اول بخشی دائمی از شناسهٔ کاربران است. فایروال را مطابق [امنیت](security.md) تنظیم کنید.
 
-۲. در زمان اتصال از [مخزن رسمی Docker](https://docs.docker.com/engine/install/ubuntu/) استفاده کنید. روی سرور تازه و بدون نصب متداخل، پروژه را به /opt/private-matrix منتقل کنید. دستورات زیر برای پوستهٔ ریشه است.
+۲. در زمان اتصال از [مخزن رسمی Docker](https://docs.docker.com/engine/install/ubuntu/) استفاده کنید. روی سرور تازه و بدون نصب متداخل، فایل private-matrix-v1.0.0.zip و فایل متناظر با پسوند .sha256 را در /tmp بگذارید. چکیده را از مسیر معتبر تهیه کنید. برای ورود به پوستهٔ ریشه ابتدا دستور زیر را جداگانه اجرا کنید.
 
 ```bash
 sudo -i
-cd /opt/private-matrix
+```
+
+سپس دستورهای زیر را روی سرور تازه اجرا کنید. در صورت خطا پوسته متوقف می‌شود.
+
+```bash
+set -e
+cd /tmp
+sha256sum -c private-matrix-v1.0.0.zip.sha256
 apt-get update
+apt-get install -y unzip
+install -d -m 0700 /opt/private-matrix
+unzip -n private-matrix-v1.0.0.zip -d /opt/private-matrix
+cd /opt/private-matrix
 apt-get install -y ca-certificates curl gnupg openssl python3 util-linux tar coreutils diffutils findutils
 install -m 0755 -d /etc/apt/keyrings
 curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
@@ -26,14 +37,16 @@ docker compose version
 
 ```bash
 apt-get install -y certbot
-certbot certonly --manual --preferred-challenges dns -d matrix.example.ir -d chat.example.ir
+read -rp "Matrix domain: " MATRIX_DOMAIN
+read -rp "Element domain: " WEB_DOMAIN
+certbot certonly --manual --preferred-challenges dns -d "$MATRIX_DOMAIN" -d "$WEB_DOMAIN"
 ./scripts/install.sh
 ```
 
 نام‌ها را بدون طرح یا پورت، مدیر را با حروف کوچک انگلیسی و مسیر خالی را ترجیحاً /srv/private-matrix وارد کنید. مسیر کامل fullchain.pem و privkey.pem اعلام‌شده توسط Certbot را بدهید. برای مدیر گذرواژهٔ بلند یکتا بسازید. این روش صدور دستی است. پیش از انقضا دوباره صادر کنید و نسخهٔ تازه را نصب کنید:
 
 ```bash
-./scripts/setup-ssl.sh /etc/letsencrypt/live/matrix.example.ir/fullchain.pem /etc/letsencrypt/live/matrix.example.ir/privkey.pem
+./scripts/setup-ssl.sh /etc/letsencrypt/live/"$MATRIX_DOMAIN"/fullchain.pem /etc/letsencrypt/live/"$MATRIX_DOMAIN"/privkey.pem
 ./scripts/create-user.sh sara
 ./tests/config-validation.sh
 ./tests/integration-test.sh

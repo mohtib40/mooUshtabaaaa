@@ -7,8 +7,8 @@
 ```bash
 ./scripts/prepare-offline.sh /tmp/matrix-bundle
 cd /tmp
-tar -cf matrix-bundle.tar matrix-bundle
-sha256sum matrix-bundle.tar
+tar -cf matrix-bundle-v1.0.0.tar matrix-bundle
+sha256sum matrix-bundle-v1.0.0.tar
 ```
 
 چکیدهٔ نهایی را از کانال مطمئن جداگانه نگه دارید. محتوای بسته شامل پروژه، تصاویر، آزمون‌ها و فهرست چکیده‌هاست. تنظیمات شخصی، گواهی، داده و بسته‌های سیستم‌عامل جدا هستند. از ارسال پوشهٔ کاری سرور خودداری کنید.
@@ -38,8 +38,8 @@ systemctl enable --now docker
 
 ```bash
 cd /opt
-sha256sum matrix-bundle.tar
-tar -xf matrix-bundle.tar
+sha256sum matrix-bundle-v1.0.0.tar
+tar -xf matrix-bundle-v1.0.0.tar
 cd matrix-bundle
 sha256sum --strict -c SHA256SUMS
 ./scripts/install-offline.sh
