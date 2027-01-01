@@ -20,17 +20,23 @@ helper(){
 }
 sql(){ dc exec -T db psql -XAt -v ON_ERROR_STOP=1 -U postgres -d synapse -c "$1" </dev/null; }
 start(){ dc up -d --pull never --wait --wait-timeout 240; }
+image_matches(){
+  local ref=$1 id=$2 digest=$3 info actual arch
+  info=$(docker image inspect "$ref" --format '{{.Id}} {{.Os}}/{{.Architecture}}') || return 1
+  read -r actual arch <<<"$info"
+  [[ $actual == "$id" || ( $actual == "${digest#*@}" && $arch == linux/amd64 ) ]]
+}
 verify_images(){
   diff <(STATE=/tmp PORT=443 dc config --images | sort) <(cut -d' ' -f1 images.lock)
   while read -r image id digest; do
-    [[ $(docker image inspect "$image" --format '{{.Id}}') == "$id" ]] || die "تصویر تأیید نشد: $image"
+    image_matches "$image" "$id" "$digest" || die "تصویر تأیید نشد: $image"
   done <images.lock
 }
 pull_images(){
   while read -r image id digest; do
     if ! docker image inspect "$image" >/dev/null 2>&1; then
       docker pull "$digest"
-      [[ $(docker image inspect "$digest" --format '{{.Id}}') == "$id" ]] || die 'شناسه تصویر نامعتبر'
+      image_matches "$digest" "$id" "$digest" || die 'شناسه تصویر نامعتبر'
       docker tag "$digest" "$image"
     fi
   done <images.lock
